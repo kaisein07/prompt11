@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/auth-context";
-import { useGeneratePrompt, useGetAdminConfig } from "@workspace/api-client-react";
+import { useGeneratePrompt } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,10 +90,19 @@ export default function Wizard() {
 
   const generateMutation = useGeneratePrompt();
   const createPaymentMutation = useCreatePayment();
-  const { data: config } = useGetAdminConfig();
 
-  const premiumPrice = config?.find(c => c.key === "premium_price")?.value || "10000 FCFA";
-  const freeLimit = parseInt(config?.find(c => c.key === "free_limit")?.value || "5", 10);
+  const [premiumPrice, setPremiumPrice] = useState("10000 FCFA");
+  const [freeLimit, setFreeLimit] = useState(5);
+
+  useEffect(() => {
+    fetch("/api/config")
+      .then(r => r.json())
+      .then((cfg: { premium_price?: string; free_limit?: string }) => {
+        if (cfg.premium_price) setPremiumPrice(cfg.premium_price);
+        if (cfg.free_limit) setFreeLimit(parseInt(cfg.free_limit, 10) || 5);
+      })
+      .catch(() => { /* keep defaults */ });
+  }, []);
 
   // Parse initial query params (e.g. from dashboard quick start)
   useEffect(() => {
@@ -241,7 +250,7 @@ export default function Wizard() {
         </div>
       )}
 
-      <div className="relative min-h-[400px]">
+      <div className="relative min-h-[500px]">
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div key="step1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="absolute inset-0">
