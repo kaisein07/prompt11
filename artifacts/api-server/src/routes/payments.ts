@@ -1,25 +1,21 @@
 import { Router, type IRouter } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db, paymentsTable, usersTable } from "@workspace/db";
-import {
-  CreatePaymentBody, GetPaymentsResponse, CreatePaymentResponse,
-} from "@workspace/api-zod";
-import { authenticate } from "../middlewares/authenticate";
-import { requireAdmin } from "../middlewares/authenticate";
+import { PaymentModel, UserModel } from "@workspace/db";
+import type { IPayment } from "@workspace/db";
+import { CreatePaymentBody, GetPaymentsResponse, CreatePaymentResponse } from "@workspace/api-zod";
+import { authenticate, requireAdmin } from "../middlewares/authenticate";
 
 const router: IRouter = Router();
 
-function toPaymentJson(p: typeof paymentsTable.$inferSelect) {
+function toPaymentJson(p: IPayment & { id: number }) {
   return {
     id: p.id, userId: p.userId, transactionRef: p.transactionRef,
-    amount: parseFloat(p.amount as unknown as string), currency: p.currency,
-    status: p.status, createdAt: p.createdAt,
+    amount: p.amount, currency: p.currency, status: p.status, createdAt: p.createdAt,
   };
 }
 
-// GET /api/payments (admin)
+// GET /api/payments (admin only)
 router.get("/payments", authenticate, requireAdmin, async (_req, res): Promise<void> => {
-  const payments = await db.select().from(paymentsTable).orderBy(desc(paymentsTable.createdAt));
+  const payments = await PaymentModel.find().sort({ createdAt: -1 });
   res.json(GetPaymentsResponse.parse(payments.map(toPaymentJson)));
 });
 
@@ -33,12 +29,10 @@ router.post("/payments", authenticate, async (req, res): Promise<void> => {
   const { transactionRef, amount, currency } = parsed.data;
   const userId = req.user!.userId;
 
-  const [payment] = await db.insert(paymentsTable).values({
-    userId, transactionRef, amount: String(amount), currency, status: "completed",
-  }).returning();
+  const payment = new PaymentModel({ userId, transactionRef, amount, currency, status: "completed" });
+  await payment.save();
 
-  // Upgrade user to premium
-  await db.update(usersTable).set({ isPremium: true }).where(eq(usersTable.id, userId));
+  await UserModel.findOneAndUpdate({ id: userId }, { isPremium: true });
 
   res.status(201).json(CreatePaymentResponse.parse(toPaymentJson(payment)));
 });

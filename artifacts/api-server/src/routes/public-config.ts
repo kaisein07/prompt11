@@ -1,13 +1,13 @@
 import { Router, type IRouter } from "express";
-import { db, configTable } from "@workspace/db";
+import { ConfigModel } from "@workspace/db";
 
 const router: IRouter = Router();
 
-// GET /api/config — public route, returns safe config values (price, limits)
+// GET /api/config — public route
 router.get("/config", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(configTable);
+  const configs = await ConfigModel.find();
   const cfg: Record<string, string> = {};
-  for (const row of rows) {
+  for (const row of configs) {
     cfg[row.key] = row.value;
   }
   res.json({

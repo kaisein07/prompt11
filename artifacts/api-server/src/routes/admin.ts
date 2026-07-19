@@ -1,17 +1,16 @@
 import { Router, type IRouter } from "express";
-import { eq, count, sql } from "drizzle-orm";
-import { db, usersTable, promptsTable, paymentsTable, configTable } from "@workspace/db";
+import { UserModel, PromptModel, PaymentModel, ConfigModel } from "@workspace/db";
+import type { IUser } from "@workspace/db";
 import {
   UpdateAdminUserParams, UpdateAdminUserBody, UpdateAdminConfigBody,
   GetAdminUsersResponse, UpdateAdminUserResponse, GetAdminStatsResponse,
   GetAdminConfigResponse, UpdateAdminConfigResponse,
 } from "@workspace/api-zod";
-import { authenticate } from "../middlewares/authenticate";
-import { requireAdmin } from "../middlewares/authenticate";
+import { authenticate, requireAdmin } from "../middlewares/authenticate";
 
 const router: IRouter = Router();
 
-function toUserJson(u: typeof usersTable.$inferSelect) {
+function toUserJson(u: IUser & { id: number }) {
   return {
     id: u.id, name: u.name, email: u.email, role: u.role,
     isPremium: u.isPremium, promptsUsed: u.promptsUsed, createdAt: u.createdAt,
@@ -20,7 +19,7 @@ function toUserJson(u: typeof usersTable.$inferSelect) {
 
 // GET /api/admin/users
 router.get("/admin/users", authenticate, requireAdmin, async (_req, res): Promise<void> => {
-  const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
+  const users = await UserModel.find().sort({ createdAt: 1 });
   res.json(GetAdminUsersResponse.parse(users.map(toUserJson)));
 });
 
@@ -32,12 +31,15 @@ router.patch("/admin/users/:id", authenticate, requireAdmin, async (req, res): P
     res.status(400).json({ error: "Données invalides" });
     return;
   }
-  const updates: Partial<typeof usersTable.$inferInsert> = {};
+  const updates: Partial<IUser> = {};
   if (body.data.isPremium !== undefined) updates.isPremium = body.data.isPremium;
   if (body.data.role !== undefined) updates.role = body.data.role;
 
-  const [updated] = await db.update(usersTable).set(updates)
-    .where(eq(usersTable.id, params.data.id)).returning();
+  const updated = await UserModel.findOneAndUpdate(
+    { id: params.data.id },
+    updates,
+    { new: true }
+  );
   if (!updated) {
     res.status(404).json({ error: "Utilisateur introuvable" });
     return;
@@ -47,36 +49,41 @@ router.patch("/admin/users/:id", authenticate, requireAdmin, async (req, res): P
 
 // GET /api/admin/stats
 router.get("/admin/stats", authenticate, requireAdmin, async (_req, res): Promise<void> => {
-  const [totalUsersRow] = await db.select({ count: count() }).from(usersTable);
-  const [premiumRow] = await db.select({ count: count() }).from(usersTable)
-    .where(eq(usersTable.isPremium, true));
-  const [totalPromptsRow] = await db.select({ count: count() }).from(promptsTable);
+  const [totalUsers, premiumUsers, totalPrompts] = await Promise.all([
+    UserModel.countDocuments(),
+    UserModel.countDocuments({ isPremium: true }),
+    PromptModel.countDocuments(),
+  ]);
 
-  const totalUsers = totalUsersRow?.count ?? 0;
-  const premiumUsers = premiumRow?.count ?? 0;
-  const totalPrompts = totalPromptsRow?.count ?? 0;
-  const conversionRate = totalUsers > 0 ? Math.round((premiumUsers / totalUsers) * 10000) / 100 : 0;
+  const conversionRate = totalUsers > 0
+    ? Math.round((premiumUsers / totalUsers) * 10000) / 100
+    : 0;
 
   // Revenue: sum of completed payments
-  const revenueRows = await db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
-    .from(paymentsTable).where(eq(paymentsTable.status, "completed"));
-  const revenue = parseFloat(revenueRows[0]?.total ?? "0");
+  const revenueAgg = await PaymentModel.aggregate([
+    { $match: { status: "completed" } },
+    { $group: { _id: null, total: { $sum: "$amount" } } },
+  ]);
+  const revenue: number = revenueAgg[0]?.total ?? 0;
 
-  // Category counts (niche)
-  const categoryRows = await db.select({
-    category: promptsTable.niche,
-    cnt: count(),
-  }).from(promptsTable).groupBy(promptsTable.niche).orderBy(sql`count(*) desc`).limit(10);
+  // Category counts by niche
+  const categoryRows = await PromptModel.aggregate([
+    { $group: { _id: "$niche", count: { $sum: 1 } } },
+    { $sort: { count: -1 } },
+    { $limit: 10 },
+  ]);
 
   res.json(GetAdminStatsResponse.parse({
     totalUsers, premiumUsers, totalPrompts, conversionRate, revenue,
-    categoryCounts: categoryRows.map(r => ({ category: r.category, count: r.cnt })),
+    categoryCounts: categoryRows.map((r: { _id: string; count: number }) => ({
+      category: r._id, count: r.count,
+    })),
   }));
 });
 
 // GET /api/admin/config
 router.get("/admin/config", authenticate, requireAdmin, async (_req, res): Promise<void> => {
-  const cfg = await db.select().from(configTable).orderBy(configTable.key);
+  const cfg = await ConfigModel.find().sort({ key: 1 });
   res.json(GetAdminConfigResponse.parse(cfg.map(c => ({ key: c.key, value: c.value }))));
 });
 
@@ -88,10 +95,13 @@ router.put("/admin/config", authenticate, requireAdmin, async (req, res): Promis
     return;
   }
   for (const entry of parsed.data.entries) {
-    await db.insert(configTable).values({ key: entry.key, value: entry.value })
-      .onConflictDoUpdate({ target: configTable.key, set: { value: entry.value, updatedAt: new Date() } });
+    await ConfigModel.findOneAndUpdate(
+      { key: entry.key },
+      { value: entry.value, updatedAt: new Date() },
+      { upsert: true, new: true }
+    );
   }
-  const cfg = await db.select().from(configTable).orderBy(configTable.key);
+  const cfg = await ConfigModel.find().sort({ key: 1 });
   res.json(UpdateAdminConfigResponse.parse(cfg.map(c => ({ key: c.key, value: c.value }))));
 });
 
