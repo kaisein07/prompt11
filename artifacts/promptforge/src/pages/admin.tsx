@@ -7,15 +7,17 @@ import {
   useUpdateAdminUser, 
   useGetAdminConfig, 
   useUpdateAdminConfig, 
-  useGetPayments 
+  useGetPayments,
+  useApprovePayment,
+  useRejectPayment,
 } from "@workspace/api-client-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { 
   LayoutDashboard, Users, Settings, CreditCard, ShieldAlert,
-  ArrowUpRight, Users as UsersIcon, Crown, Image as ImageIcon,
-  DollarSign, Check, X, Save, Loader2
+  Users as UsersIcon, Crown, Image as ImageIcon,
+  DollarSign, Check, X, Save, Loader2, Clock, Phone
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -215,44 +217,136 @@ function UsersTab() {
 
 function PaymentsTab() {
   const { data: payments, isLoading } = useGetPayments();
+  const approveMutation = useApprovePayment();
+  const rejectMutation = useRejectPayment();
+  const queryClient = useQueryClient();
+
+  const handleApprove = (id: number) => {
+    approveMutation.mutate({ id }, {
+      onSuccess: () => {
+        toast.success("Paiement approuvé — utilisateur passé en Premium !");
+        queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      },
+      onError: () => toast.error("Erreur lors de l'approbation."),
+    });
+  };
+
+  const handleReject = (id: number) => {
+    rejectMutation.mutate({ id }, {
+      onSuccess: () => {
+        toast.success("Paiement rejeté.");
+        queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      },
+      onError: () => toast.error("Erreur lors du rejet."),
+    });
+  };
 
   if (isLoading || !payments) return <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
+  const pending = payments.filter(p => p.status === "pending");
+  const others = payments.filter(p => p.status !== "pending");
+
   return (
-    <div className="glass-panel rounded-2xl border border-white/5 overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="p-4 font-medium">Référence</th>
-              <th className="p-4 font-medium">Utilisateur ID</th>
-              <th className="p-4 font-medium">Montant</th>
-              <th className="p-4 font-medium">Statut</th>
-              <th className="p-4 font-medium text-right">Date</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {payments.map(p => (
-              <tr key={p.id} className="hover:bg-white/[0.02] transition-colors">
-                <td className="p-4 text-white font-mono text-sm">{p.transactionRef}</td>
-                <td className="p-4 text-muted-foreground">#{p.userId}</td>
-                <td className="p-4 text-white font-bold">{p.amount} {p.currency}</td>
-                <td className="p-4">
-                  <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ${
-                    p.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                    p.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' :
-                    'bg-red-500/20 text-red-400'
-                  }`}>
-                    {p.status}
-                  </span>
-                </td>
-                <td className="p-4 text-right text-muted-foreground text-sm">
-                  {format(new Date(p.createdAt), "dd MMM yyyy HH:mm", { locale: fr })}
-                </td>
-              </tr>
+    <div className="space-y-6">
+      {/* Pending payments */}
+      {pending.length > 0 && (
+        <div>
+          <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-yellow-400" /> En attente de validation ({pending.length})
+          </h3>
+          <div className="space-y-3">
+            {pending.map(p => (
+              <div key={p.id} className="glass-panel rounded-2xl border border-yellow-500/20 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-white font-semibold">{p.userName || `Utilisateur #${p.userId}`}</span>
+                      <span className="text-xs text-muted-foreground">{p.userEmail}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {p.phoneNumber || "—"}</span>
+                      <span className="flex items-center gap-1"><CreditCard className="w-3 h-3" /> {p.paymentMethod || "—"}</span>
+                      <span className="font-bold text-white">{p.amount} {p.currency}</span>
+                    </div>
+                    <div className="text-xs font-mono text-muted-foreground">Réf: {p.transactionRef}</div>
+                    {p.notes && <div className="text-xs text-muted-foreground italic">Note: {p.notes}</div>}
+                    <div className="text-xs text-muted-foreground">{format(new Date(p.createdAt), "dd MMM yyyy HH:mm", { locale: fr })}</div>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      onClick={() => handleApprove(p.id)}
+                      disabled={approveMutation.isPending}
+                      className="bg-green-600 hover:bg-green-700 text-white h-9 px-4"
+                    >
+                      {approveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Check className="w-4 h-4 mr-1" /> Approuver</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleReject(p.id)}
+                      disabled={rejectMutation.isPending}
+                      className="border-red-500/30 text-red-400 hover:bg-red-500/10 h-9 px-4"
+                    >
+                      <X className="w-4 h-4 mr-1" /> Rejeter
+                    </Button>
+                  </div>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+      )}
+
+      {/* History */}
+      <div>
+        <h3 className="text-white font-semibold mb-3">Historique</h3>
+        <div className="glass-panel rounded-2xl border border-white/5 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-muted-foreground">
+                  <th className="p-4 font-medium">Utilisateur</th>
+                  <th className="p-4 font-medium">Opérateur</th>
+                  <th className="p-4 font-medium">Référence</th>
+                  <th className="p-4 font-medium">Montant</th>
+                  <th className="p-4 font-medium">Statut</th>
+                  <th className="p-4 font-medium text-right">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {others.length === 0 && (
+                  <tr><td colSpan={6} className="p-8 text-center text-muted-foreground text-sm">Aucun historique</td></tr>
+                )}
+                {others.map(p => (
+                  <tr key={p.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="p-4">
+                      <div className="text-white text-sm font-medium">{p.userName || `#${p.userId}`}</div>
+                      <div className="text-muted-foreground text-xs">{p.userEmail}</div>
+                    </td>
+                    <td className="p-4 text-muted-foreground text-sm">{p.paymentMethod || "—"}</td>
+                    <td className="p-4 text-white font-mono text-xs">{p.transactionRef}</td>
+                    <td className="p-4 text-white font-bold">{p.amount} {p.currency}</td>
+                    <td className="p-4">
+                      <span className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-medium ${
+                        p.status === 'approved' ? 'bg-green-500/20 text-green-400' :
+                        p.status === 'pending'  ? 'bg-yellow-500/20 text-yellow-400' :
+                        'bg-red-500/20 text-red-400'
+                      }`}>
+                        {p.status === 'approved' ? 'Approuvé' : p.status === 'pending' ? 'En attente' : 'Rejeté'}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right text-muted-foreground text-sm">
+                      {format(new Date(p.createdAt), "dd MMM yyyy HH:mm", { locale: fr })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -263,19 +357,8 @@ function ConfigTab() {
   const updateMutation = useUpdateAdminConfig();
   const queryClient = useQueryClient();
   
-  // Local state to hold edits before saving
   const [localConfig, setLocalConfig] = useState<Record<string, string>>({});
 
-  // Sync when data loads
-  useState(() => {
-    if (config) {
-      const map: Record<string, string> = {};
-      config.forEach(c => map[c.key] = c.value);
-      setLocalConfig(map);
-    }
-  });
-
-  // Effect to sync when config refetches
   if (config && Object.keys(localConfig).length === 0) {
     const map: Record<string, string> = {};
     config.forEach(c => map[c.key] = c.value);

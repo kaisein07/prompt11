@@ -154,6 +154,9 @@ export interface PaymentInput {
   transactionRef: string;
   amount: number;
   currency: string;
+  phoneNumber: string;
+  paymentMethod: string;
+  notes?: string;
 }
 
 export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
@@ -161,17 +164,22 @@ export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
 
 export const PaymentStatus = {
   pending: 'pending',
-  completed: 'completed',
-  failed: 'failed',
+  approved: 'approved',
+  rejected: 'rejected',
 } as const;
 
 export interface Payment {
   id: number;
   userId: number;
+  userName?: string;
+  userEmail?: string;
   transactionRef: string;
   amount: number;
   currency: string;
   status: PaymentStatus;
+  phoneNumber?: string;
+  paymentMethod?: string;
+  notes?: string;
   createdAt: string;
 }
 

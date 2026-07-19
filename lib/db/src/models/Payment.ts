@@ -8,7 +8,10 @@ const paymentSchema = new Schema(
     transactionRef: { type: String, required: true },
     amount:         { type: Number, required: true },
     currency:       { type: String, default: "FCFA" },
-    status:         { type: String, default: "completed" },
+    status:         { type: String, default: "pending" },
+    phoneNumber:    { type: String, default: "" },
+    paymentMethod:  { type: String, default: "" },
+    notes:          { type: String, default: "" },
     createdAt:      { type: Date, default: () => new Date() },
   },
   { id: false, versionKey: false }
@@ -28,6 +31,9 @@ export type IPayment = {
   amount: number;
   currency: string;
   status: string;
+  phoneNumber: string;
+  paymentMethod: string;
+  notes: string;
   createdAt: Date;
 };
 

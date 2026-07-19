@@ -10,4 +10,7 @@ export interface PaymentInput {
   transactionRef: string;
   amount: number;
   currency: string;
+  phoneNumber: string;
+  paymentMethod: string;
+  notes?: string;
 }

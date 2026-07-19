@@ -401,7 +401,7 @@ paths:
     post:
       operationId: createPayment
       tags: [payments]
-      summary: Create a payment record (after manual payment confirmation)
+      summary: Submit a payment request (pending admin approval)
       security:
         - bearerAuth: []
       requestBody:
@@ -412,7 +412,49 @@ paths:
               $ref: "#/components/schemas/PaymentInput"
       responses:
         "201":
-          description: Payment created and user upgraded to premium
+          description: Payment request submitted and awaiting admin approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/{id}/approve:
+    put:
+      operationId: approvePayment
+      tags: [payments]
+      summary: Approve a payment and upgrade user to premium (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payment approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/{id}/reject:
+    put:
+      operationId: rejectPayment
+      tags: [payments]
+      summary: Reject a payment (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Payment rejected
           content:
             application/json:
               schema:
@@ -628,13 +670,19 @@ components:
     # ─── Payments ─────────────────────────────────────
     PaymentInput:
       type: object
-      required: [transactionRef, amount, currency]
+      required: [transactionRef, amount, currency, phoneNumber, paymentMethod]
       properties:
         transactionRef:
           type: string
         amount:
           type: number
         currency:
+          type: string
+        phoneNumber:
+          type: string
+        paymentMethod:
+          type: string
+        notes:
           type: string
 
     Payment:
@@ -645,6 +693,10 @@ components:
           type: integer
         userId:
           type: integer
+        userName:
+          type: string
+        userEmail:
+          type: string
         transactionRef:
           type: string
         amount:
@@ -653,7 +705,13 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, completed, failed]
+          enum: [pending, approved, rejected]
+        phoneNumber:
+          type: string
+        paymentMethod:
+          type: string
+        notes:
+          type: string
         createdAt:
           type: string
           format: date-time

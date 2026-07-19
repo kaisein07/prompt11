@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/auth-context";
-import { useGeneratePrompt } from "@workspace/api-client-react";
+import { useGeneratePrompt, useCreatePayment } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,10 +14,17 @@ import {
   Facebook, Instagram, MonitorPlay, ShoppingCart, Package, FileText, Globe, 
   Wand2, Gem, Film, CircleDot, Smile, Zap, Box,
   Cpu, Bot,
-  ArrowRight, ArrowLeft, Check, Loader2, Crown
+  ArrowRight, ArrowLeft, Check, Loader2, Crown, Phone, Wallet
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useCreatePayment } from "@workspace/api-client-react";
+
+const PAYMENT_METHODS = [
+  { id: "orange_money", label: "Orange Money" },
+  { id: "mtn_momo", label: "MTN MoMo" },
+  { id: "wave", label: "Wave" },
+  { id: "moov_money", label: "Moov Money" },
+  { id: "autre", label: "Autre" },
+];
 
 // Icons and choices mapping
 const projectTypes = [
@@ -87,6 +94,11 @@ export default function Wizard() {
   });
 
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [paySubmitted, setPaySubmitted] = useState(false);
+  const [payPhone, setPayPhone] = useState("");
+  const [payMethod, setPayMethod] = useState("");
+  const [payRef, setPayRef] = useState("");
+  const [payNotes, setPayNotes] = useState("");
 
   const generateMutation = useGeneratePrompt();
   const createPaymentMutation = useCreatePayment();
@@ -157,21 +169,25 @@ export default function Wizard() {
   };
 
   const handleUpgrade = () => {
+    if (!payPhone.trim()) { toast.error("Veuillez saisir votre numéro de téléphone."); return; }
+    if (!payMethod) { toast.error("Veuillez choisir votre opérateur."); return; }
+    if (!payRef.trim()) { toast.error("Veuillez saisir la référence de transaction."); return; }
+
     createPaymentMutation.mutate({
       data: {
         amount: parseInt(premiumPrice.replace(/\D/g, ''), 10) || 10000,
         currency: "FCFA",
-        transactionRef: `UPGRADE-${Date.now()}` // Mock ref
+        transactionRef: payRef.trim(),
+        phoneNumber: payPhone.trim(),
+        paymentMethod: payMethod,
+        notes: payNotes.trim(),
       }
     }, {
       onSuccess: () => {
-        toast.success("Mise à niveau réussie !");
-        setShowPremiumModal(false);
-        // Page will refresh / auth will sync on next API call or manual reload
-        window.location.reload();
+        setPaySubmitted(true);
       },
       onError: () => {
-        toast.error("Erreur lors du paiement.");
+        toast.error("Erreur lors de l'envoi. Réessayez.");
       }
     });
   };
@@ -212,30 +228,71 @@ export default function Wizard() {
   return (
     <div className="max-w-4xl mx-auto py-8">
       {/* Premium Modal */}
-      <Dialog open={showPremiumModal} onOpenChange={setShowPremiumModal}>
-        <DialogContent className="bg-card border-white/10 text-white sm:max-w-md">
+      <Dialog open={showPremiumModal} onOpenChange={(open) => { setShowPremiumModal(open); if (!open) setPaySubmitted(false); }}>
+        <DialogContent className="bg-[#0f0f13] border border-white/10 text-white sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-2xl">
-              <Crown className="w-6 h-6 text-yellow-500" /> Passer en Premium
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              <Crown className="w-5 h-5 text-yellow-500" /> Passer en Premium
             </DialogTitle>
-            <DialogDescription className="text-muted-foreground pt-4 text-base">
-              Vous avez atteint la limite de {freeLimit} prompts gratuits. Passez en Premium pour débloquer la génération illimitée et des fonctionnalités exclusives.
+            <DialogDescription className="text-muted-foreground">
+              Vous avez atteint la limite de {freeLimit} prompts gratuits. Envoyez <span className="text-white font-bold">{premiumPrice}</span> puis remplissez ce formulaire — votre compte sera activé après validation.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-6 flex justify-center">
-            <div className="text-4xl font-bold text-white electric-glow bg-primary/20 px-6 py-4 rounded-2xl border border-primary/50">
-              {premiumPrice}
+
+          {paySubmitted ? (
+            <div className="py-6 text-center space-y-4">
+              <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto">
+                <Check className="w-8 h-8 text-green-400" />
+              </div>
+              <p className="text-white font-semibold text-lg">Demande envoyée !</p>
+              <p className="text-muted-foreground text-sm">Votre demande est en cours d'examen. Vous recevrez une confirmation sous 24h.</p>
+              <Button onClick={() => { setShowPremiumModal(false); setPaySubmitted(false); }} className="bg-primary text-white">Fermer</Button>
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPremiumModal(false)} className="border-white/10 text-white hover:bg-white/5">
-              Annuler
-            </Button>
-            <Button onClick={handleUpgrade} disabled={createPaymentMutation.isPending} className="bg-primary hover:bg-primary/90 text-white electric-glow gap-2">
-              {createPaymentMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />}
-              Mettre à niveau
-            </Button>
-          </DialogFooter>
+          ) : (
+            <>
+              <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 text-sm">
+                <p className="font-medium text-white mb-1">📱 Instructions</p>
+                <p className="text-muted-foreground">Effectuez un paiement mobile de <span className="text-white font-bold">{premiumPrice}</span> à l'administrateur, puis renseignez les détails ci-dessous.</p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-white mb-2 block">Opérateur utilisé *</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PAYMENT_METHODS.map(m => (
+                      <button key={m.id} onClick={() => setPayMethod(m.id)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-sm transition-all ${payMethod === m.id ? "border-primary bg-primary/20 text-white" : "border-white/10 bg-white/5 text-muted-foreground hover:border-white/30"}`}>
+                        <Wallet className="w-4 h-4 shrink-0" /> {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-white mb-2 block flex items-center gap-1"><Phone className="w-3 h-3" /> Votre numéro *</label>
+                  <Input value={payPhone} onChange={e => setPayPhone(e.target.value)} placeholder="Ex: 07 XX XX XX XX" className="bg-black/30 border-white/10 text-white focus-visible:ring-primary" />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-white mb-2 block">Référence de transaction *</label>
+                  <Input value={payRef} onChange={e => setPayRef(e.target.value)} placeholder="Ex: MP231015.1234.AB1234" className="bg-black/30 border-white/10 text-white focus-visible:ring-primary" />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-white mb-2 block">Notes (optionnel)</label>
+                  <Input value={payNotes} onChange={e => setPayNotes(e.target.value)} placeholder="Informations supplémentaires..." className="bg-black/30 border-white/10 text-white focus-visible:ring-primary" />
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setShowPremiumModal(false)} className="border-white/10 text-white">Annuler</Button>
+                <Button onClick={handleUpgrade} disabled={createPaymentMutation.isPending} className="bg-primary hover:bg-primary/90 text-white electric-glow gap-2">
+                  {createPaymentMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  Soumettre ma demande
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

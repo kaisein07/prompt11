@@ -11,6 +11,6 @@ export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
 
 export const PaymentStatus = {
   pending: 'pending',
-  completed: 'completed',
-  failed: 'failed',
+  approved: 'approved',
+  rejected: 'rejected',
 } as const;

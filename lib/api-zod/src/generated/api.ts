@@ -354,31 +354,90 @@ export const UpdateAdminConfigResponse = zod.array(UpdateAdminConfigResponseItem
 export const GetPaymentsResponseItem = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
+  "userName": zod.string().optional(),
+  "userEmail": zod.string().optional(),
   "transactionRef": zod.string(),
   "amount": zod.number(),
   "currency": zod.string(),
-  "status": zod.enum(['pending', 'completed', 'failed']),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "phoneNumber": zod.string().optional(),
+  "paymentMethod": zod.string().optional(),
+  "notes": zod.string().optional(),
   "createdAt": zod.coerce.date()
 })
 export const GetPaymentsResponse = zod.array(GetPaymentsResponseItem)
 
 
 /**
- * @summary Create a payment record (after manual payment confirmation)
+ * @summary Submit a payment request (pending admin approval)
  */
 export const CreatePaymentBody = zod.object({
   "transactionRef": zod.string(),
   "amount": zod.number(),
-  "currency": zod.string()
+  "currency": zod.string(),
+  "phoneNumber": zod.string(),
+  "paymentMethod": zod.string(),
+  "notes": zod.string().optional()
 })
 
 export const CreatePaymentResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
+  "userName": zod.string().optional(),
+  "userEmail": zod.string().optional(),
   "transactionRef": zod.string(),
   "amount": zod.number(),
   "currency": zod.string(),
-  "status": zod.enum(['pending', 'completed', 'failed']),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "phoneNumber": zod.string().optional(),
+  "paymentMethod": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Approve a payment and upgrade user to premium (admin)
+ */
+export const ApprovePaymentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ApprovePaymentResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "userName": zod.string().optional(),
+  "userEmail": zod.string().optional(),
+  "transactionRef": zod.string(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "phoneNumber": zod.string().optional(),
+  "paymentMethod": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Reject a payment (admin)
+ */
+export const RejectPaymentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const RejectPaymentResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "userName": zod.string().optional(),
+  "userEmail": zod.string().optional(),
+  "transactionRef": zod.string(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "phoneNumber": zod.string().optional(),
+  "paymentMethod": zod.string().optional(),
+  "notes": zod.string().optional(),
   "createdAt": zod.coerce.date()
 })
 

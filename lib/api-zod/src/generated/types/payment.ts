@@ -10,9 +10,14 @@ import type { PaymentStatus } from './paymentStatus';
 export interface Payment {
   id: number;
   userId: number;
+  userName?: string;
+  userEmail?: string;
   transactionRef: string;
   amount: number;
   currency: string;
   status: PaymentStatus;
+  phoneNumber?: string;
+  paymentMethod?: string;
+  notes?: string;
   createdAt: Date;
 }

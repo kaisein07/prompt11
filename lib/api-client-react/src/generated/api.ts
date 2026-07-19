@@ -1339,7 +1339,7 @@ export const getCreatePaymentUrl = () => {
 }
 
 /**
- * @summary Create a payment record (after manual payment confirmation)
+ * @summary Submit a payment request (pending admin approval)
  */
 export const createPayment = async (paymentInput: PaymentInput, options?: RequestInit): Promise<Payment> => {
 
@@ -1388,7 +1388,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreatePaymentMutationError = ErrorType<unknown>
 
     /**
- * @summary Create a payment record (after manual payment confirmation)
+ * @summary Submit a payment request (pending admin approval)
  */
 export const useCreatePayment = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPayment>>, TError,{data: BodyType<PaymentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1399,5 +1399,147 @@ export const useCreatePayment = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreatePaymentMutationOptions(options));
+    }
+
+export const getApprovePaymentUrl = (id: number,) => {
+
+
+
+
+  return `/api/payments/${id}/approve`
+}
+
+/**
+ * @summary Approve a payment and upgrade user to premium (admin)
+ */
+export const approvePayment = async (id: number, options?: RequestInit): Promise<Payment> => {
+
+  return customFetch<Payment>(getApprovePaymentUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getApprovePaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePayment>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePayment>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['approvePayment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePayment>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  approvePayment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePaymentMutationResult = NonNullable<Awaited<ReturnType<typeof approvePayment>>>
+
+    export type ApprovePaymentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Approve a payment and upgrade user to premium (admin)
+ */
+export const useApprovePayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePayment>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approvePayment>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getApprovePaymentMutationOptions(options));
+    }
+
+export const getRejectPaymentUrl = (id: number,) => {
+
+
+
+
+  return `/api/payments/${id}/reject`
+}
+
+/**
+ * @summary Reject a payment (admin)
+ */
+export const rejectPayment = async (id: number, options?: RequestInit): Promise<Payment> => {
+
+  return customFetch<Payment>(getRejectPaymentUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectPaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPayment>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectPayment>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['rejectPayment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectPayment>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  rejectPayment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof rejectPayment>>>
+
+    export type RejectPaymentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Reject a payment (admin)
+ */
+export const useRejectPayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPayment>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectPayment>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRejectPaymentMutationOptions(options));
     }
 
