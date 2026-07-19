@@ -59,7 +59,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden font-sans bg-grid">
+    <div className="min-h-screen bg-background flex items-start md:items-center justify-center p-4 pt-16 md:pt-4 relative overflow-x-hidden font-sans bg-grid">
       <div className="absolute top-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full bg-primary/20 blur-[120px] pointer-events-none" />
       <div className="absolute bottom-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-secondary/10 blur-[120px] pointer-events-none" />
 
@@ -99,7 +99,10 @@ export default function Login() {
                     <FormLabel className="text-white">Email</FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="vous@exemple.com" 
+                        placeholder="vous@exemple.com"
+                        type="email"
+                        autoComplete="email"
+                        inputMode="email"
                         className="bg-black/30 border-white/10 text-white placeholder:text-white/30 h-12 rounded-xl focus-visible:ring-primary focus-visible:border-primary"
                         {...field} 
                       />
@@ -116,7 +119,8 @@ export default function Login() {
                     <FormLabel className="text-white">Mot de passe</FormLabel>
                     <FormControl>
                       <Input 
-                        type="password" 
+                        type="password"
+                        autoComplete="current-password"
                         placeholder="••••••••" 
                         className="bg-black/30 border-white/10 text-white placeholder:text-white/30 h-12 rounded-xl focus-visible:ring-primary focus-visible:border-primary"
                         {...field} 
